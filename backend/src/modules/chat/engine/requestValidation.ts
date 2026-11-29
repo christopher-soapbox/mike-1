@@ -60,6 +60,23 @@ export function parseOptionalChatId(
   return parseNonEmptyString(value, "chat_id must be a non-empty string");
 }
 
+/**
+ * Soapbox fork: `allow_ask_inputs: false` is for API callers (the
+ * mike-integrations MCP and Slack bridge) that cannot render or answer the
+ * ask_inputs picker. The tool is then not offered and no instruction names it,
+ * so the model asks in plain text instead of pausing. Absent means true, the
+ * browser's behaviour.
+ */
+export function parseOptionalAllowAskInputs(
+  value: unknown,
+): ValidationResult<boolean> {
+  if (value === undefined) return { ok: true, value: true };
+  if (typeof value !== "boolean") {
+    return { ok: false, detail: "allow_ask_inputs must be a boolean" };
+  }
+  return { ok: true, value };
+}
+
 export function parseOptionalModel(
   value: unknown,
 ): ValidationResult<string | undefined> {

@@ -35,6 +35,7 @@ import {
     writeApprovedConnectorFrames,
     PROJECT_EXTRA_TOOLS,
     parseChatMessages,
+    parseOptionalAllowAskInputs,
     parseOptionalAskInputsResponse,
     parseOptionalAttachedDocuments,
     parseOptionalChatId,
@@ -108,6 +109,14 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             .status(400)
             .json({ detail: parsedAskInputsResponse.detail });
     }
+    const parsedAllowAskInputs = parseOptionalAllowAskInputs(
+        body.allow_ask_inputs,
+    );
+    if (!parsedAllowAskInputs.ok) {
+        return void res
+            .status(400)
+            .json({ detail: parsedAllowAskInputs.detail });
+    }
 
     const messages = parsedMessages.value;
     const chat_id = parsedChatId.value;
@@ -115,6 +124,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
     const displayed_doc = parsedDisplayedDoc.value;
     const attached_documents = parsedAttachedDocuments.value;
     const askInputsResponse = parsedAskInputsResponse.value;
+    const allowAskInputs = parsedAllowAskInputs.value;
     const assistantMessageId = askInputsResponse ? null : randomUUID();
     const turnMessageId =
         assistantMessageId ?? askInputsResponse?.assistant_message_id ?? "";
@@ -276,6 +286,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 allowDocumentMutation,
                 workflowStore,
                 includeResearchTools: legalResearchUs,
+                includeAskInputs: allowAskInputs,
                 webSearch,
                 subagentRuns,
                 subagentDefaults,

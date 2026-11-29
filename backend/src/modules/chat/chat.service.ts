@@ -35,6 +35,7 @@ export {
   throwIfTurnStopped,
   PROJECT_EXTRA_TOOLS,
   parseChatMessages,
+  parseOptionalAllowAskInputs,
   parseOptionalAskInputsResponse,
   parseOptionalAttachedDocuments,
   parseOptionalChatId,

@@ -303,6 +303,26 @@ function isAskInputsPause(error: unknown): boolean {
   return record.cause !== error && isAskInputsPause(record.cause);
 }
 
+const PLAIN_TEXT_QUESTION_RULE =
+  "- If you need the user to choose between options, answer an open question, clarify a missing premise, or attach documents before you can continue, ask for it in plain text in your reply and stop there. Do not guess at an answer that depends on it.";
+
+/**
+ * Soapbox fork: for a caller that cannot answer the ask_inputs picker the tool
+ * is not offered, so no instruction may name it either. A model told to call a
+ * tool it does not have calls it anyway and spends a step on the error.
+ */
+export function withoutAskInputsInstructions(systemPrompt: string): string {
+  const lines = systemPrompt.split("\n");
+  const kept = lines.filter((line) => !line.includes("ask_inputs"));
+  if (kept.length === lines.length) return systemPrompt;
+  const coreRules = kept.indexOf("CORE RULES:");
+  if (coreRules < 0) return [...kept, PLAIN_TEXT_QUESTION_RULE].join("\n");
+  let end = coreRules + 1;
+  while (end < kept.length && kept[end].startsWith("- ")) end += 1;
+  kept.splice(end, 0, PLAIN_TEXT_QUESTION_RULE);
+  return kept.join("\n");
+}
+
 export function isAbortError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const record = error as { name?: unknown; message?: unknown };
@@ -544,7 +564,7 @@ export async function runLLMStream(params: {
     orgId,
     sharedAudience: memorySharedAudience,
   });
-  const systemPrompt = [
+  const requestedSystemPrompt = [
     memory.systemPrompt,
     ...(webSearch
       ? [
@@ -556,6 +576,9 @@ export async function runLLMStream(params: {
       : []),
     ...(subagentRuns ? [delegateSystemPrompt(subagentDefaults)] : []),
   ].join("\n\n");
+  const systemPrompt = includeAskInputs
+    ? requestedSystemPrompt
+    : withoutAskInputsInstructions(requestedSystemPrompt);
   const chatMessages: LlmMessage[] = rawMsgs
     .filter((m) => m.role !== "system")
     .map(

@@ -34,6 +34,7 @@ import {
     throwIfTurnStopped,
     writeApprovedConnectorFrames,
     parseChatMessages,
+    parseOptionalAllowAskInputs,
     parseOptionalAskInputsResponse,
     parseOptionalChatId,
     parseOptionalModel,
@@ -553,11 +554,20 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
             .status(400)
             .json({ detail: parsedAskInputsResponse.detail });
     }
+    const parsedAllowAskInputs = parseOptionalAllowAskInputs(
+        body.allow_ask_inputs,
+    );
+    if (!parsedAllowAskInputs.ok) {
+        return void res
+            .status(400)
+            .json({ detail: parsedAllowAskInputs.detail });
+    }
     const messages = parsedMessages.value;
     const chat_id = parsedChatId.value;
     const project_id = parsedProjectId.value.projectId;
     const model = parsedModel.value;
     const askInputsResponse = parsedAskInputsResponse.value;
+    const allowAskInputs = parsedAllowAskInputs.value;
     // Reserve a stable assistant identity before streaming. This lets clients
     // associate streamed UI with the same durable message after a reload.
     const assistantMessageId = askInputsResponse ? null : randomUUID();
@@ -776,6 +786,7 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 allowDocumentMutation,
                 workflowStore,
                 includeResearchTools: legalResearchUs,
+                includeAskInputs: allowAskInputs,
                 webSearch,
                 subagentRuns,
                 subagentDefaults,
