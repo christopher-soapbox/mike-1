@@ -152,6 +152,12 @@ chatRouter.post("/create", requireAuth, asyncRoute(async (req, res) => {
         return void res.status(400).json({ detail: parsedProjectId.detail });
     }
     const projectId = parsedProjectId.value.projectId;
+    // Soapbox fork: an optional caller key (a Slack thread) for get-or-create.
+    const externalRef =
+        typeof req.body?.external_ref === "string" &&
+        req.body.external_ref.trim().length > 0
+            ? req.body.external_ref.trim().slice(0, 200)
+            : null;
     const db = createServerSupabase();
 
     const result = await createChat(db, {
@@ -159,6 +165,7 @@ chatRouter.post("/create", requireAuth, asyncRoute(async (req, res) => {
         userEmail,
         projectId,
         orgId: req.body?.org_id,
+        externalRef,
     });
     if (!result.ok) {
         if (result.kind === "error")

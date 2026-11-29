@@ -12423,6 +12423,13 @@ revoke all on function public.publish_playbook_review(uuid, uuid, text, jsonb, u
 grant execute on function public.publish_playbook_review(uuid, uuid, text, jsonb, uuid, uuid, text, jsonb, jsonb)
   to service_role;
 
+-- Soapbox fork (backend/migrations/20261129_90_soapbox_chats_external_ref.sql): a caller's own key for a conversation, and the
+-- unique partial index that makes POST /chat/create's get-or-create safe under a race.
+alter table public.chats add column if not exists external_ref text;
+create unique index if not exists chats_user_external_ref_unique
+  on public.chats (user_id, external_ref)
+  where external_ref is not null;
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -12632,5 +12639,6 @@ insert into public.schema_migrations (filename) values
   ('20261116_01_tabular_cache_revisions.sql'),
   ('20261118_01_connector_write_approval_default.sql'),
   ('20261123_01_org_workspace_preferences.sql'),
-  ('20261124_01_word_chat_workspaces.sql')
+  ('20261124_01_word_chat_workspaces.sql'),
+  ('20261129_90_soapbox_chats_external_ref.sql')
 on conflict (filename) do nothing;

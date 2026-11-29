@@ -65,6 +65,12 @@ export async function createChat(
         projectId: string | null;
         /** The organization whose workspace a standalone chat is started in. */
         orgId?: unknown;
+        /**
+         * Soapbox fork (from d6eb14d7, 0443a297): a caller's own key for the
+         * conversation, such as a Slack thread. The same user and key always get
+         * the same chat: an existing one is returned instead of a new insert.
+         */
+        externalRef?: string | null;
     },
 ): Promise<
     | { ok: true; id: string }
@@ -110,17 +116,41 @@ export async function createChat(
             };
         resolvedOrg = standalone;
     }
+    const externalRef = args.externalRef ?? null;
+    const findByRef = async () =>
+        db
+            .from("chats")
+            .select("id")
+            .eq("user_id", args.userId)
+            .eq("external_ref", externalRef)
+            .maybeSingle();
+    if (externalRef) {
+        const { data: existing, error: lookupError } = await findByRef();
+        if (lookupError) return { ok: false, kind: "error", error: lookupError };
+        if (existing) return { ok: true, id: existing.id };
+    }
+
     const { data, error } = await db
         .from("chats")
         .insert({
             user_id: args.userId,
             project_id: args.projectId ?? null,
             org_id: resolvedOrg.orgId,
+            ...(externalRef ? { external_ref: externalRef } : {}),
         })
         .select("id")
         .single();
 
-    if (error) return { ok: false, kind: "error", error };
+    if (error) {
+        // A concurrent create with the same key can win between the lookup and
+        // this insert; the unique partial index on (user_id, external_ref) then
+        // refuses ours with 23505, and the winner's chat is the answer.
+        if (externalRef && (error as { code?: string }).code === "23505") {
+            const { data: winner, error: relookupError } = await findByRef();
+            if (!relookupError && winner) return { ok: true, id: winner.id };
+        }
+        return { ok: false, kind: "error", error };
+    }
     return { ok: true, id: data.id };
 }
 
