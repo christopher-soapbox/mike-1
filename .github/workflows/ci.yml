@@ -134,6 +134,27 @@ jobs:
         run: git diff --exit-code -- backend/src/lib/systemWorkflows.ts landing/app/generated-workflows.ts
 
   # -----------------------------------------------------------------------
+  # Cloud Run definition check: deploy/mike-backend.service.json must hold
+  # no literal plain env value (this repository is public) and must take
+  # every credential from Secret Manager. Needs no credentials and no npm
+  # install. The live drift check, serving service against main's copy of
+  # the file, runs on the Soapbox hub, where the read credentials are.
+  # -----------------------------------------------------------------------
+  deploy-definition:
+    name: Cloud Run definition check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: node --test scripts/deploy-definition.test.mjs
+
+      - run: node scripts/deploy-definition.mjs check
+
+  # -----------------------------------------------------------------------
   # Offline eval harness: deterministic scorecard for citation accuracy,
   # prompt-injection resistance, and privilege/PII leakage. Runs against
   # committed fixtures (no network, no LLM calls, no secrets), so it is cheap

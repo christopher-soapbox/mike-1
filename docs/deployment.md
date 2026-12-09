@@ -119,6 +119,36 @@ npm run build --prefix frontend
 
 The repository also includes Dockerfiles for both applications.
 
+## Cloud Run definition
+
+The hosted backend runs as the Cloud Run service `mike-backend`. Its full
+service definition is `deploy/mike-backend.service.json`: scaling, resources,
+the startup probe, the service account and every env name. Change an env name,
+a secret, or a scaling or resource setting through a pull request to this file,
+never by hand in the console.
+
+This repository is public, so the file holds no literal plain value. Each plain
+env value, and the image, is the placeholder `${NAME}`; every credential is a
+Secret Manager reference (`valueFrom.secretKeyRef`). CI runs
+`node scripts/deploy-definition.mjs check`, which refuses a literal plain value,
+a credential-named variable without a secret reference, and a duplicate name.
+
+To apply the file, set `IMAGE` and each plain value in the environment, then:
+
+```bash
+node scripts/deploy-definition.mjs render > /tmp/mike-backend.json
+gcloud run services replace /tmp/mike-backend.json --region us-central1
+```
+
+`render` refuses while any placeholder is unset. A new secret also needs
+`roles/secretmanager.secretAccessor` granted to the service account before the
+deploy.
+
+A drift check on the Soapbox hub compares the serving service with this file on
+`main` and reports each difference. It sets aside the plain values, the image,
+and the fields a source deploy writes (build annotations, `source-*` labels,
+client annotations).
+
 ## Deployment safety
 
 - Generate unique, high-entropy signing and encryption secrets.

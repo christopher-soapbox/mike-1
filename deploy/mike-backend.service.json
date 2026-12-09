@@ -1,0 +1,60 @@
+{
+  "apiVersion": "serving.knative.dev/v1",
+  "kind": "Service",
+  "metadata": {
+    "name": "mike-backend",
+    "annotations": {
+      "run.googleapis.com/ingress": "all",
+      "run.googleapis.com/maxScale": "20"
+    }
+  },
+  "spec": {
+    "template": {
+      "metadata": {
+        "annotations": {
+          "autoscaling.knative.dev/maxScale": "5",
+          "run.googleapis.com/startup-cpu-boost": "true"
+        }
+      },
+      "spec": {
+        "containerConcurrency": 80,
+        "serviceAccountName": "523565755352-compute@developer.gserviceaccount.com",
+        "timeoutSeconds": 300,
+        "containers": [
+          {
+            "image": "${IMAGE}",
+            "ports": [{ "containerPort": 3001, "name": "http1" }],
+            "resources": { "limits": { "cpu": "1", "memory": "1Gi" } },
+            "startupProbe": {
+              "failureThreshold": 1,
+              "periodSeconds": 240,
+              "tcpSocket": { "port": 3001 },
+              "timeoutSeconds": 240
+            },
+            "env": [
+              { "name": "FRONTEND_URL", "value": "${FRONTEND_URL}" },
+              { "name": "SUPABASE_URL", "value": "${SUPABASE_URL}" },
+              { "name": "R2_ENDPOINT_URL", "value": "${R2_ENDPOINT_URL}" },
+              { "name": "R2_BUCKET_NAME", "value": "${R2_BUCKET_NAME}" },
+              { "name": "SUPABASE_SECRET_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-supabase-secret-key" } } },
+              { "name": "DOWNLOAD_SIGNING_SECRET", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-download-signing-secret" } } },
+              { "name": "USER_API_KEYS_ENCRYPTION_SECRET", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-user-api-keys-encryption-secret" } } },
+              { "name": "MANIFEST_SIGNING_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-manifest-signing-key" } } },
+              { "name": "R2_ACCESS_KEY_ID", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-r2-access-key-id" } } },
+              { "name": "R2_SECRET_ACCESS_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-r2-secret-access-key" } } },
+              { "name": "GEMINI_API_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-backend-gemini-api-key" } } },
+              { "name": "RESEND_API_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "resend-sending-key-mike-backend" } } },
+              { "name": "ANTHROPIC_API_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "ANTHROPIC_API_KEY" } } },
+              { "name": "API_PUBLIC_URL", "value": "${API_PUBLIC_URL}" },
+              { "name": "COURTLISTENER_API_TOKEN", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "courtlistener-api-token" } } },
+              { "name": "SENTRY_DISABLED", "value": "${SENTRY_DISABLED}" },
+              { "name": "SUPABASE_PUBLISHABLE_KEY", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mike-supabase-anon-key" } } },
+              { "name": "MCP_CONNECTORS_ENCRYPTION_SECRET", "valueFrom": { "secretKeyRef": { "key": "latest", "name": "mcp-connectors-encryption-secret" } } }
+            ]
+          }
+        ]
+      }
+    },
+    "traffic": [{ "latestRevision": true, "percent": 100 }]
+  }
+}
